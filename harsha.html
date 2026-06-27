@@ -1,0 +1,652 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.MarketNewsItem
+import com.example.ui.MainViewModel
+import com.example.ui.TranslationProvider
+
+@Composable
+fun DashboardScreen(
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier
+) {
+    // Collect active stock tickers
+    val stocks by viewModel.stocksList.collectAsState()
+    val selectedStock by viewModel.selectedStock.collectAsState()
+
+    // Real-time market indices
+    val niftyPrice by viewModel.niftyPrice.collectAsState()
+    val niftyChange by viewModel.niftyChange.collectAsState()
+    val niftyChangePct by viewModel.niftyChangePercent.collectAsState()
+
+    val sensexPrice by viewModel.sensexPrice.collectAsState()
+    val sensexChange by viewModel.sensexChange.collectAsState()
+    val sensexChangePct by viewModel.sensexChangePercent.collectAsState()
+
+    val bankNiftyPrice by viewModel.bankNiftyPrice.collectAsState()
+    val bankNiftyPct by viewModel.bankNiftyChangePercent.collectAsState()
+
+    val fiiFlows by viewModel.fiiNetMonthly.collectAsState()
+    val diiFlows by viewModel.diiNetMonthly.collectAsState()
+
+    // Screener states
+    val activeSectorFilter by viewModel.screenerSector.collectAsState()
+    val activeRsiFilter by viewModel.screenerRsiFilter.collectAsState()
+
+    val newsFeed by viewModel.marketNews.collectAsState()
+
+    // Filter stocks according to screener selection
+    val filteredStocks = remember(stocks, activeSectorFilter, activeRsiFilter) {
+        stocks.filter { stock ->
+            val sectorMatch = activeSectorFilter == "All" || stock.sector == activeSectorFilter
+            val rsiMatch = when (activeRsiFilter) {
+                "Oversold (<40)" -> stock.rsi < 40
+                "Overbought (>70)" -> stock.rsi > 70
+                else -> true
+            }
+            sectorMatch && rsiMatch
+        }
+    }
+
+    val sectorsList = listOf("All", "Information Technology", "Banking & Finance", "Energy & Petrochemicals", "Automotive", "FMCG")
+    val rsiFilters = listOf("All", "Oversold (<40)", "Overbought (>70)")
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF0F172A)),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+
+        // --- SECTION 1: Active Live Indices ---
+        item {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF22C55E))
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = TranslationProvider.translate("indices_title"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.1.sp
+                        ),
+                        color = Color(0xFF64748B)
+                    )
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    item {
+                        IndexCard(
+                            title = "NIFTY 50",
+                            price = niftyPrice,
+                            change = niftyChange,
+                            pct = niftyChangePct
+                        )
+                    }
+                    item {
+                        IndexCard(
+                            title = "SENSEX",
+                            price = sensexPrice,
+                            change = sensexChange,
+                            pct = sensexChangePct
+                        )
+                    }
+                    item {
+                        IndexCard(
+                            title = "BANK NIFTY",
+                            price = bankNiftyPrice,
+                            change = bankNiftyPrice - 47800.0,
+                            pct = bankNiftyPct
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- FII / DII Flow Rate Summary ---
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFF334155)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("▲", color = Color(0xFF22C55E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(TranslationProvider.translate("fii_flow"), style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                        }
+                        Text(fiiFlows, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = Color(0xFF22C55E))
+                    }
+
+                    // Simple Spacer mimicking Vertical Divider
+                    Box(modifier = Modifier.width(1.dp).height(30.dp).background(Color(0xFF334155)))
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("▲", color = Color(0xFF22C55E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(TranslationProvider.translate("dii_flow"), style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                        }
+                        Text(diiFlows, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = Color(0xFF22C55E))
+                    }
+                }
+            }
+        }
+
+        // --- SECTION 2: Customized Sector Recommendations ---
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFF0EA5E9)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = TranslationProvider.translate("premium_strategy"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
+                            color = Color(0xFFCBD5E1)
+                        )
+                    }
+                    Text(
+                        text = "• EV Automotive (Tata Motors): Position accumulation recommended as green fuel adaptation breaches critical thresholds under central policies.\n" +
+                                "• Information Tech (TCS vs INFY): Focus on low Beta giants on signs of US Fed pause cycles to protect defensive yields.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF94A3B8),
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+        }
+
+        // --- SECTION 3: Live Stock Screener Filters Layout ---
+        item {
+            Column {
+                Text(
+                    text = TranslationProvider.translate("co_screener"),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                // Sector selectors
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(sectorsList) { sector ->
+                        val selected = activeSectorFilter == sector
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (selected) Color(0xFF06B6D4) else Color(0xFF1E293B),
+                            contentColor = if (selected) Color.Black else Color(0xFF94A3B8),
+                            border = BorderStroke(1.dp, if (selected) Color(0xFF06B6D4) else Color(0xFF334155)),
+                            modifier = Modifier.clickable { viewModel.updateScreenerSector(sector) }
+                        ) {
+                            Text(
+                                text = sector,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // RSI selectors
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(rsiFilters) { filter ->
+                        val selected = activeRsiFilter == filter
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (selected) Color(0xFF38BDF8) else Color(0xFF1E293B),
+                            contentColor = if (selected) Color.Black else Color(0xFF94A3B8),
+                            modifier = Modifier.clickable { viewModel.updateScreenerRsi(filter) }
+                        ) {
+                            Text(
+                                text = filter,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Stock screener lists list ---
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFF334155)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    // List Header
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF0F172A))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("TICKER / SYMBOL", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF64748B), modifier = Modifier.weight(1.5f))
+                        Text("PRICE (INR)", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF64748B), modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                        Text("CHANGE %", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF64748B), modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                    }
+
+                    if (filteredStocks.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("No stock tickers match criteria.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+
+                    filteredStocks.forEach { stock ->
+                        val activeSelection = selectedStock?.symbol == stock.symbol
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (activeSelection) Color(0xFF334155) else Color.Transparent)
+                                .clickable { viewModel.selectStock(stock) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1.5f)) {
+                                Text(stock.symbol, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                Text(stock.name, style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8), maxLines = 1)
+                            }
+
+                            Text(
+                                text = "₹${stock.price}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.End
+                            )
+
+                            val up = stock.changePercent >= 0
+                            Text(
+                                text = "${if (up) "+" else ""}${stock.changePercent}%",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (up) Color(0xFF22C55E) else Color(0xFFEF4444),
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.End
+                            )
+                        }
+                        Divider(color = Color(0xFF334155), thickness = 0.5.dp)
+                    }
+                }
+            }
+        }
+
+        // --- SECTION 4: Live Deep Selected Analytics Analysis ---
+        selectedStock?.let { curr ->
+            item {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    Text(
+                        text = "DEEP TRADING REALTIME ANALYSIS: ${curr.symbol}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFF06B6D4)
+                    )
+
+                    // Technical Indicators Panel Card
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF475569)),
+                        modifier = Modifier.fillMaxWidth().testTag("tech_analysis_card")
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("A. Technical Indicators", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                Text(curr.momentum, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF06B6D4))
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // RSI Slider Representation
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Relative Strength Index (RSI 14)", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                    Text("RSI: ${curr.rsi}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (curr.rsi > 70) Color(0xFFEF4444) else if (curr.rsi < 40) Color(0xFF22C55E) else Color.White)
+                                }
+                                
+                                // Beautiful static linear scale indicator
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .padding(vertical = 2.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Color(0xFF0F172A))
+                                ) {
+                                    val rsiFrac = (curr.rsi / 100).toFloat().copyInBounds(0f, 1f)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(rsiFrac)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(if (curr.rsi > 70) Color(0xFFEF4444) else if (curr.rsi < 40) Color(0xFF22C55E) else Color(0xFF06B6D4))
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("30 (Oversold)", fontSize = 9.sp, color = Color(0xFF64748B))
+                                    Text("50 (Neutral)", fontSize = 9.sp, color = Color(0xFF64748B))
+                                    Text("70 (Overbought)", fontSize = 9.sp, color = Color(0xFF64748B))
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // MACD cross info
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("MACD Divergence Scale", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                Text(curr.macd, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Breakout signal alert
+                            Surface(
+                                color = Color(0xFF0F172A),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("🔔", color = Color(0xFFF59E0B), fontSize = 12.sp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = curr.breakoutSignal,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Fundamental Indicators Panel Card
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF475569)),
+                        modifier = Modifier.fillMaxWidth().testTag("fundamental_analysis_card")
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("B. Fundamental Analytics Valuation", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("P/E Ratio", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                    Text("${curr.peRatio}x", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                    Text("Sector Median: 24.5", fontSize = 9.sp, color = Color(0xFF64748B))
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Return on Equity", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                    Text("${curr.roe}%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                    Text("Higher than industry-avg", fontSize = 9.sp, color = Color(0xFF64748B))
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Revenue Growth YoY", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                    Text("+${curr.revenueGrowth}%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color(0xFF22C55E))
+                                    Text("Quarterly momentum up", fontSize = 9.sp, color = Color(0xFF64748B))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- SECTION 5: Breaking Live News Feed Columns ---
+        item {
+            Column {
+                Text(
+                    text = "BREAKING INDIAN TRADING NEWS SENTIMENTS",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                if (newsFeed.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Fetching live updates...", color = Color(0xFF64748B))
+                    }
+                }
+
+                newsFeed.forEach { newsItem ->
+                    NewsItemCard(newsItem)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun IndexCard(
+    title: String,
+    price: Double,
+    change: Double,
+    pct: Double,
+    modifier: Modifier = Modifier
+) {
+    val green = change >= 0
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, Color(0xFF334155)),
+        modifier = modifier
+            .width(134.dp)
+            .padding(vertical = 4.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = Color(0xFF94A3B8)
+            )
+
+            val formattedPrice = "%,.2f".format(java.util.Locale.US, price)
+            Text(
+                text = formattedPrice,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = Color.White,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                Text(
+                    text = if (green) "▲" else "▼",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (green) Color(0xFF22C55E) else Color(0xFFEF4444)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                val formattedChange = "%.1f".format(java.util.Locale.US, change)
+                val formattedPct = "%.2f".format(java.util.Locale.US, pct)
+                Text(
+                    text = "${if (green) "+" else ""}$formattedChange ($formattedPct%)",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (green) Color(0xFF22C55E) else Color(0xFFEF4444)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NewsItemCard(news: MarketNewsItem) {
+    val bullish = news.sentiment == "BULLISH"
+    val bearish = news.sentiment == "BEARISH"
+
+    val sentimentColor = if (bullish) Color(0xFF22C55E) else if (bearish) Color(0xFFEF4444) else Color(0xFF94A3B8)
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Color(0xFF334155)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Category Chip
+                Surface(
+                    color = Color(0xFF0F172A),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = news.category.uppercase(),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFF06B6D4),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
+                // Sentiment Info
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(sentimentColor)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = news.sentiment,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = sentimentColor
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = news.title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = news.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF94A3B8)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text("🕒", fontSize = 11.sp)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(news.timestamp, fontSize = 10.sp, color = Color(0xFF64748B))
+            }
+        }
+    }
+}
+
+// Float helper function
+private fun Float.copyInBounds(min: Float, max: Float): Float {
+    if (this < min) return min
+    if (this > max) return max
+    return this
+}
+
+
